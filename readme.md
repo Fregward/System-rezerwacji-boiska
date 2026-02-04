@@ -1,0 +1,1 @@
+domyślna konfiguracja działa na self-managed silniku camunda. należy pobrać https://camunda.com/download/self-managed/ (Run, Version:8.8.9, wymagane JDK 21), lub odkomentowac/zakomentowac odpowiednie pola w knfiguracji.

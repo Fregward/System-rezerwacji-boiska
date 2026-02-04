@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_PitchBooking" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Web Modeler" exporterVersion="0a9c425" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.8.0">
+  <bpmn:message id="Message_NewBooking" name="NewBooking" />
+  <bpmn:process id="Process_PitchBooking" name="Pitch Booking" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_Client" name="Client">
+        <bpmn:flowNodeRef>Service_NotifyAlternatives</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_DecideAlternative</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_InitBooking</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Merge_Retry</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_SelectNewDate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Start_Booking</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AlternativeAccepted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Booking_Cancelled</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_System" name="System">
+        <bpmn:flowNodeRef>Service_CheckAvailability</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_IsAvailable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_SavePending</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_SendVerificationRequest</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Booking_Pending</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Booking" name="Start">
+      <bpmn:outgoing>flow1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Service_InitBooking" name="System: Init booking request">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="init_booking" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow1</bpmn:incoming>
+      <bpmn:outgoing>flow2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Service_CheckAvailability" name="System: Check availability">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_check_availability" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_To_Check</bpmn:incoming>
+      <bpmn:outgoing>flow3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_IsAvailable" name="Slot free?">
+      <bpmn:incoming>flow3</bpmn:incoming>
+      <bpmn:outgoing>flow4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_1en9upt</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Service_NotifyAlternatives" name="System: Notify alternatives">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_send_interaction_email" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="email_type" value="alternatives" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow4</bpmn:incoming>
+      <bpmn:outgoing>flow6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Service_SavePending" name="System: Save booking as &#39;Pending&#39;">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_save_pending" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1en9upt</bpmn:incoming>
+      <bpmn:outgoing>flow7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Service_SendVerificationRequest" name="Send for verification">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="msg_sender" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow7</bpmn:incoming>
+      <bpmn:outgoing>flow_end_ok</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Booking_Pending" name="End - Pending">
+      <bpmn:incoming>flow_end_ok</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow1" sourceRef="Start_Booking" targetRef="Service_InitBooking" />
+    <bpmn:sequenceFlow id="flow2" sourceRef="Service_InitBooking" targetRef="Gateway_Merge_Retry" />
+    <bpmn:sequenceFlow id="flow3" sourceRef="Service_CheckAvailability" targetRef="Gateway_IsAvailable" />
+    <bpmn:sequenceFlow id="flow4" name="No" sourceRef="Gateway_IsAvailable" targetRef="Service_NotifyAlternatives">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_available = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow6" sourceRef="Service_NotifyAlternatives" targetRef="User_DecideAlternative" />
+    <bpmn:sequenceFlow id="flow7" sourceRef="Service_SavePending" targetRef="Service_SendVerificationRequest" />
+    <bpmn:sequenceFlow id="flow_end_ok" sourceRef="Service_SendVerificationRequest" targetRef="End_Booking_Pending" />
+    <bpmn:userTask id="User_DecideAlternative" name="Client: Change Date?">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="Form_DecideAlternative" />
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow6</bpmn:incoming>
+    <bpmn:outgoing>flow8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_AlternativeAccepted" name="Accepted?">
+      <bpmn:incoming>flow8</bpmn:incoming>
+      <bpmn:outgoing>flow10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TryNewDate</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flow8" sourceRef="User_DecideAlternative" targetRef="Gateway_AlternativeAccepted" />
+    <bpmn:endEvent id="End_Booking_Cancelled" name="End - Cancelled">
+      <bpmn:incoming>flow10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow10" name="No" sourceRef="Gateway_AlternativeAccepted" targetRef="End_Booking_Cancelled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_alternative_accepted = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:userTask id="User_SelectNewDate" name="Client: Select new date">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="Form_SelectNewDate" />
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_TryNewDate</bpmn:incoming>
+    <bpmn:outgoing>Flow_Retry</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_TryNewDate" name="Yes" sourceRef="Gateway_AlternativeAccepted" targetRef="User_SelectNewDate">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_alternative_accepted = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_1en9upt" name="Yes" sourceRef="Gateway_IsAvailable" targetRef="Service_SavePending">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_available = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:exclusiveGateway id="Gateway_Merge_Retry">
+      <bpmn:incoming>flow2</bpmn:incoming>
+      <bpmn:incoming>Flow_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_Check</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_Retry" sourceRef="User_SelectNewDate" targetRef="Gateway_Merge_Retry" />
+    <bpmn:sequenceFlow id="Flow_To_Check" sourceRef="Gateway_Merge_Retry" targetRef="Service_CheckAvailability" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Booking">
+    <bpmndi:BPMNPlane id="BPMNPlane_Booking" bpmnElement="Process_PitchBooking">
+      <bpmndi:BPMNShape id="Lane_System_di" bpmnElement="Lane_System" isHorizontal="true">
+        <dc:Bounds x="280" y="230" width="1090" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Client_di" bpmnElement="Lane_Client" isHorizontal="true">
+        <dc:Bounds x="280" y="-30" width="1090" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Booking_di" bpmnElement="Start_Booking">
+        <dc:Bounds x="332" y="72" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_InitBooking_di" bpmnElement="Service_InitBooking">
+        <dc:Bounds x="400" y="55" width="120" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_CheckAvailability_di" bpmnElement="Service_CheckAvailability">
+        <dc:Bounds x="470" y="295" width="140" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_IsAvailable_di" bpmnElement="Gateway_IsAvailable" isMarkerVisible="true">
+        <dc:Bounds x="675" y="309" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_NotifyAlternatives_di" bpmnElement="Service_NotifyAlternatives">
+        <dc:Bounds x="625" y="125" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_SavePending_di" bpmnElement="Service_SavePending">
+        <dc:Bounds x="860" y="299" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_SendVerificationRequest_di" bpmnElement="Service_SendVerificationRequest">
+        <dc:Bounds x="1065" y="299" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Booking_Pending_di" bpmnElement="End_Booking_Pending">
+        <dc:Bounds x="1262" y="316" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="UserTask_1c3902i_di" bpmnElement="User_DecideAlternative">
+        <dc:Bounds x="830" y="135" width="160" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1409s89_di" bpmnElement="Gateway_AlternativeAccepted" isMarkerVisible="true">
+        <dc:Bounds x="1045" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1045" y="195" width="51" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_03r37o4_di" bpmnElement="End_Booking_Cancelled">
+        <dc:Bounds x="1172" y="152" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="User_SelectNewDate_di" bpmnElement="User_SelectNewDate">
+        <dc:Bounds x="570" y="10" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Merge_Retry_di" bpmnElement="Gateway_Merge_Retry" isMarkerVisible="true">
+        <dc:Bounds x="515" y="185" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow1_di" bpmnElement="flow1">
+        <di:waypoint x="368" y="90" />
+        <di:waypoint x="400" y="90" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow2_di" bpmnElement="flow2">
+        <di:waypoint x="460" y="125" />
+        <di:waypoint x="460" y="210" />
+        <di:waypoint x="515" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow3_di" bpmnElement="flow3">
+        <di:waypoint x="610" y="330" />
+        <di:waypoint x="679" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow4_di" bpmnElement="flow4">
+        <di:waypoint x="700" y="309" />
+        <di:waypoint x="700" y="252" />
+        <di:waypoint x="710" y="252" />
+        <di:waypoint x="710" y="195" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow6_di" bpmnElement="flow6">
+        <di:waypoint x="710" y="125" />
+        <di:waypoint x="710" y="100" />
+        <di:waypoint x="910" y="100" />
+        <di:waypoint x="910" y="135" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow7_di" bpmnElement="flow7">
+        <di:waypoint x="1010" y="334" />
+        <di:waypoint x="1065" y="334" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_end_ok_di" bpmnElement="flow_end_ok">
+        <di:waypoint x="1215" y="334" />
+        <di:waypoint x="1262" y="334" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow8_di" bpmnElement="flow8">
+        <di:waypoint x="990" y="170" />
+        <di:waypoint x="1045" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow10_di" bpmnElement="flow10">
+        <di:waypoint x="1095" y="170" />
+        <di:waypoint x="1172" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1126" y="145" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TryNewDate_di" bpmnElement="Flow_TryNewDate">
+        <di:waypoint x="1070" y="145" />
+        <di:waypoint x="1070" y="20" />
+        <di:waypoint x="670" y="20" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1en9upt_di" bpmnElement="Flow_1en9upt">
+        <di:waypoint x="725" y="334" />
+        <di:waypoint x="860" y="334" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Retry_di" bpmnElement="Flow_Retry">
+        <di:waypoint x="590" y="90" />
+        <di:waypoint x="590" y="210" />
+        <di:waypoint x="565" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Check_di" bpmnElement="Flow_To_Check">
+        <di:waypoint x="540" y="235" />
+        <di:waypoint x="540" y="295" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,41 @@
+{
+  "components": [
+    {
+      "text": "# Verify Booking Request\nReview the booking details below.",
+      "type": "text",
+      "id": "Field_Header"
+    },
+    {
+      "label": "Pitch Type",
+      "type": "textfield",
+      "id": "Field_PitchType",
+      "key": "pitchType",
+      "disabled": true
+    },
+    {
+      "label": "Requested Date",
+      "type": "textfield",
+      "id": "Field_Date",
+      "key": "requestedDate",
+      "disabled": true
+    },
+    {
+      "label": "Decision",
+      "type": "radio",
+      "id": "Field_IsAccepted",
+      "key": "is_accepted",
+      "values": [
+        { "label": "Approve", "value": true },
+        { "label": "Reject", "value": false }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "Form_StaffVerification",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.3.0",
+  "schemaVersion": 11
+}

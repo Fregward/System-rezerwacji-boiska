@@ -1,0 +1,26 @@
+{
+  "components": [
+    {
+      "text": "Are you sure you want to cancel your booking?",
+      "type": "text",
+      "layout": {
+        "row": "Row_1",
+        "columns": null
+      },
+      "id": "Field_Text_1"
+    },
+    {
+      "label": "I confirm I want to cancel",
+      "type": "checkbox",
+      "layout": {
+        "row": "Row_2",
+        "columns": null
+      },
+      "id": "Field_Confirm",
+      "key": "confirm_cancellation"
+    }
+  ],
+  "type": "default",
+  "id": "Form_ConfirmCancellation",
+  "schemaVersion": 4
+}

@@ -1,0 +1,57 @@
+{
+  "id": "Form_SelectNewDate",
+  "type": "default",
+  "components": [
+    {
+      "text": "### Select New Date and Time\nThe previously requested slot was unavailable. Please choose a new time.",
+      "type": "text",
+      "id": "Field_Instruction"
+    },
+    {
+      "label": "Date",
+      "type": "datetime",
+      "id": "Field_Date",
+      "key": "requestedDate",
+      "subtype": "date",
+      "datePicker": {
+        "disablePast": true
+      },
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "label": "Start Time",
+      "type": "datetime",
+      "id": "Field_Start",
+      "key": "startTime",
+      "subtype": "time",
+      "timeInterval": 30,
+      "validate": {
+        "required": true
+      },
+      "layout": {
+        "row": "Row_Time",
+        "columns": 6
+      }
+    },
+    {
+      "label": "End Time",
+      "type": "datetime",
+      "id": "Field_End",
+      "key": "endTime",
+      "subtype": "time",
+      "timeInterval": 30,
+      "validate": {
+        "required": true
+      },
+      "layout": {
+        "row": "Row_Time",
+        "columns": 6
+      }
+    }
+  ],
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.5.0",
+  "schemaVersion": 16
+}

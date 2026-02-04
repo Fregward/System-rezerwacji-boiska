@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Task Action</title>
+    <link rel="stylesheet" href="https://unpkg.com/@bpmn-io/form-js@1.7.1/dist/assets/form-js.css">
+    <script src="https://unpkg.com/@bpmn-io/form-js@1.7.1/dist/form-viewer.umd.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        #errorMsg { color: #dc3545; font-weight: bold; }
+        #submitBtn { display: none; margin-top: 20px; padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 id="taskName">Task Action</h2>
+    <p id="statusMsg"></p>
+    <p id="errorMsg"></p>
+
+    <div id="form-container"></div>
+
+    <button id="submitBtn">Submit Task</button>
+</div>
+
+<script>
+    // FIX: Wait for the DOM to be fully loaded before running scripts
+    document.addEventListener('DOMContentLoaded', () => {
+        const API = '/api/tasks';
+        const params = new URLSearchParams(window.location.search);
+        let taskId = params.get('taskId');
+        const pKey = params.get('pKey');
+        let formViewer = null;
+
+        // Initialize logic after DOM is ready
+        init();
+
+        async function init() {
+            if (taskId) {
+                loadTask(taskId);
+            } else if (pKey) {
+                resolveTaskByPKey(pKey);
+            } else {
+                showError("Invalid Link. No Task ID or Process Key provided.");
+            }
+        }
+
+        async function resolveTaskByPKey(pKey) {
+            const statusEl = document.getElementById('statusMsg');
+            if (statusEl) statusEl.innerText = "Locating your task via process key...";
+
+            try {
+                const res = await fetch(`${API}/resolve?pKey=${pKey}`);
+                if (!res.ok) throw new Error("No active task found for this process.");
+                const data = await res.json();
+                taskId = data.taskId;
+                loadTask(taskId);
+            } catch (e) {
+                showError("We could not find an active task for this email link.");
+            }
+        }
+
+        async function loadTask(id) {
+            const statusEl = document.getElementById('statusMsg');
+            if (statusEl) statusEl.innerText = "Loading form...";
+
+            try {
+                const taskRes = await fetch(`${API}/${id}`);
+                if (!taskRes.ok) throw new Error("Failed to load task details.");
+                const task = await taskRes.json();
+
+                document.getElementById('taskName').innerText = task.name || "Task Action";
+
+                let formId = task.formKey;
+                if (formId && formId.includes(':')) formId = formId.split(':').pop();
+                if (!formId) throw new Error("No form attached to this task.");
+
+                const schemaRes = await fetch(`${API}/${formId}/schema?processDefinitionKey=${task.processDefinitionKey}`);
+                if (!schemaRes.ok) throw new Error("Form schema not found.");
+
+                let schemaData = await schemaRes.json();
+                let schema = (schemaData.schema) ? JSON.parse(schemaData.schema) :
+                             (typeof schemaData === 'string' ? JSON.parse(schemaData) : schemaData);
+
+                formViewer = new FormViewer.Form({ container: '#form-container' });
+
+                const variables = {};
+                if (task.variables) {
+                    const rawVars = Array.isArray(task.variables) ?
+                        task.variables.reduce((acc, v) => ({ ...acc, [v.name]: v.value }), {}) :
+                        task.variables;
+
+                    // Filter out null/undefined values that can crash Form-JS
+                    Object.keys(rawVars).forEach(key => {
+                        if (rawVars[key] !== null && rawVars[key] !== undefined) {
+                            variables[key] = rawVars[key];
+                        }
+                    });
+                }
+                await formViewer.importSchema(schema, variables);
+
+                if (statusEl) statusEl.innerText = "";
+                document.getElementById('submitBtn').style.display = "block";
+
+            } catch (e) {
+                console.error(e);
+                showError(e.message);
+            }
+        }
+
+        function showError(msg) {
+            document.getElementById('taskName').innerText = "Error";
+            document.getElementById('statusMsg').innerText = "";
+            document.getElementById('errorMsg').innerText = msg;
+        }
+
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            if (!formViewer) return;
+            const { data, errors } = formViewer.submit();
+            if (Object.keys(errors).length > 0) return;
+
+            try {
+                const res = await fetch(`${API}/${taskId}/complete`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+
+                if (res.ok) {
+                    document.body.innerHTML = '<div class="container" style="text-align:center"><h3>✅ Success!</h3><p>Task completed.</p></div>';
+                } else {
+                    throw new Error("Server rejected completion.");
+                }
+            } catch (e) {
+                document.getElementById('errorMsg').innerText = "Failed to submit task.";
+            }
+        });
+    });
+</script>
+</body>
+</html>

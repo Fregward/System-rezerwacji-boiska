@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="Definitions_Rescheduling" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Web Modeler" exporterVersion="0a9c425">
+  <bpmn:message id="Message_AvailabilityChanged" name="AvailabilityChanged" />
+  <bpmn:message id="Message_PaymentProcessed" name="PaymentProcessed">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=string(parentProcessInstanceKey)" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:process id="Process_BookingRescheduling" name="Booking Rescheduling" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_RB">
+      <bpmn:lane id="Lane_Client_RB" name="Client">
+        <bpmn:flowNodeRef>Start_Reschedule_User</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_SelectNewDate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_PayDifference</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Join_Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_15uidiq</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_System_RB" name="System">
+        <bpmn:flowNodeRef>Start_Reschedule_System</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_CheckAvailability</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_IsSlotAvailable</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_CalcPriceDiff</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_IsSurchargeRequired</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_UpdateBooking</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Success</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_TriggerPayment</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_WaitForPayment</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_IsPaid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_NoChange</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_NotifyReschedule</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_NotifySurcharge</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Reschedule_User" name="Start (User)">
+      <bpmn:outgoing>rbflow1_user</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Start_Reschedule_System" name="Start (System)">
+      <bpmn:outgoing>rbflow1_system</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_StartSystemRebooking" messageRef="Message_AvailabilityChanged" />
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_Join_Start">
+      <bpmn:incoming>rbflow1_user</bpmn:incoming>
+      <bpmn:incoming>rbflow1_system</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_Notify</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="rbflow1_user" sourceRef="Start_Reschedule_User" targetRef="Gateway_Join_Start" />
+    <bpmn:sequenceFlow id="rbflow1_system" sourceRef="Start_Reschedule_System" targetRef="Gateway_Join_Start" />
+    <bpmn:serviceTask id="Service_NotifyReschedule" name="Email: Reschedule Needed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_send_interaction_email" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="email_type" value="reschedule_select" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_To_Notify</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_SelectDate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_To_Notify" sourceRef="Gateway_Join_Start" targetRef="Service_NotifyReschedule" />
+    <bpmn:userTask id="User_SelectNewDate" name="Client: Select Date">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="Form_SelectNewDate" />
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1wa2v6u</bpmn:incoming>
+      <bpmn:outgoing>rbflow2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_To_SelectDate" sourceRef="Service_NotifyReschedule" targetRef="Gateway_15uidiq" />
+    <bpmn:serviceTask id="Service_CheckAvailability" name="Check Availability">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_check_availability_rb" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>rbflow2</bpmn:incoming>
+      <bpmn:outgoing>rbflow3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="rbflow2" sourceRef="User_SelectNewDate" targetRef="Service_CheckAvailability" />
+    <bpmn:exclusiveGateway id="Gateway_IsSlotAvailable" name="Available?">
+      <bpmn:incoming>rbflow3</bpmn:incoming>
+      <bpmn:outgoing>rbflow4</bpmn:outgoing>
+      <bpmn:outgoing>rbflow5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="rbflow3" sourceRef="Service_CheckAvailability" targetRef="Gateway_IsSlotAvailable" />
+    <bpmn:sequenceFlow id="rbflow4" name="Yes" sourceRef="Gateway_IsSlotAvailable" targetRef="Service_CalcPriceDiff">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_slot_available=true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="rbflow5" name="No" sourceRef="Gateway_IsSlotAvailable" targetRef="Gateway_15uidiq">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_slot_available=false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Service_CalcPriceDiff" name="Calc Surcharge">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_calc_price_diff" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>rbflow4</bpmn:incoming>
+      <bpmn:outgoing>rbflow6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="rbflow6" sourceRef="Service_CalcPriceDiff" targetRef="Gateway_IsSurchargeRequired" />
+    <bpmn:exclusiveGateway id="Gateway_IsSurchargeRequired" name="Surcharge?">
+      <bpmn:incoming>rbflow6</bpmn:incoming>
+      <bpmn:outgoing>rbflow7</bpmn:outgoing>
+      <bpmn:outgoing>rbflow8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="rbflow7" name="No" sourceRef="Gateway_IsSurchargeRequired" targetRef="Service_UpdateBooking">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_surcharge_required=false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="Service_NotifySurcharge" name="Email: Surcharge">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_send_interaction_email" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="email_type" value="surcharge" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>rbflow8</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_Pay</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="rbflow8" name="Yes" sourceRef="Gateway_IsSurchargeRequired" targetRef="Service_NotifySurcharge">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_surcharge_required=true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:userTask id="User_PayDifference" name="Client: Confirm &#38; Pay">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="Form_PayDifference" />
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_To_Pay</bpmn:incoming>
+      <bpmn:outgoing>rbflow10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_To_Pay" sourceRef="Service_NotifySurcharge" targetRef="User_PayDifference" />
+    <bpmn:exclusiveGateway id="Gateway_IsPaid" name="Confirmed?">
+      <bpmn:incoming>rbflow10</bpmn:incoming>
+      <bpmn:outgoing>rbflow11</bpmn:outgoing>
+      <bpmn:outgoing>rbflow12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="rbflow10" sourceRef="User_PayDifference" targetRef="Gateway_IsPaid" />
+    <bpmn:sequenceFlow id="rbflow11" name="Yes" sourceRef="Gateway_IsPaid" targetRef="Task_TriggerPayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_surcharge_paid=true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="rbflow12" name="No" sourceRef="Gateway_IsPaid" targetRef="End_NoChange">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=is_surcharge_paid=false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="End_NoChange" name="End (Cancelled)">
+      <bpmn:incoming>rbflow12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_TriggerPayment" name="Trigger Payment">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="msg_trigger_payment" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=surcharge_amount" target="amount" />
+          <zeebe:output source="=processInstanceKey" target="parentProcessInstanceKey" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>rbflow11</bpmn:incoming>
+      <bpmn:outgoing>Flow_To_Wait</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_To_Wait" sourceRef="Task_TriggerPayment" targetRef="Event_WaitForPayment" />
+    <bpmn:intermediateCatchEvent id="Event_WaitForPayment" name="Payment Done">
+      <bpmn:incoming>Flow_To_Wait</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaymentConfirmed</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_PaymentDone" messageRef="Message_PaymentProcessed" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Service_UpdateBooking" name="Update Booking">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_update_booking" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>rbflow7</bpmn:incoming>
+      <bpmn:incoming>Flow_PaymentConfirmed</bpmn:incoming>
+      <bpmn:outgoing>rbflow13</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_PaymentConfirmed" sourceRef="Event_WaitForPayment" targetRef="Service_UpdateBooking" />
+    <bpmn:endEvent id="End_Success" name="End (Rescheduled)">
+      <bpmn:incoming>rbflow13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="rbflow13" sourceRef="Service_UpdateBooking" targetRef="End_Success" />
+    <bpmn:exclusiveGateway id="Gateway_15uidiq">
+      <bpmn:incoming>rbflow5</bpmn:incoming>
+      <bpmn:incoming>Flow_To_SelectDate</bpmn:incoming>
+      <bpmn:outgoing>Flow_1wa2v6u</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_1wa2v6u" sourceRef="Gateway_15uidiq" targetRef="User_SelectNewDate" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_BookingRescheduling">
+      <bpmndi:BPMNShape id="Lane_System_RB_di" bpmnElement="Lane_System_RB" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="1650" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Client_RB_di" bpmnElement="Lane_Client_RB" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1650" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Reschedule_User_di" bpmnElement="Start_Reschedule_User">
+        <dc:Bounds x="232" y="172" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Reschedule_System_di" bpmnElement="Start_Reschedule_System">
+        <dc:Bounds x="232" y="352" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Join_Start_di" bpmnElement="Gateway_Join_Start" isMarkerVisible="true">
+        <dc:Bounds x="325" y="165" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_NotifyReschedule_di" bpmnElement="Service_NotifyReschedule">
+        <dc:Bounds x="420" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="User_SelectNewDate_di" bpmnElement="User_SelectNewDate">
+        <dc:Bounds x="570" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_CheckAvailability_di" bpmnElement="Service_CheckAvailability">
+        <dc:Bounds x="570" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_IsSlotAvailable_di" bpmnElement="Gateway_IsSlotAvailable" isMarkerVisible="true">
+        <dc:Bounds x="725" y="345" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_CalcPriceDiff_di" bpmnElement="Service_CalcPriceDiff">
+        <dc:Bounds x="820" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_IsSurchargeRequired_di" bpmnElement="Gateway_IsSurchargeRequired" isMarkerVisible="true">
+        <dc:Bounds x="965" y="345" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_NotifySurcharge_di" bpmnElement="Service_NotifySurcharge">
+        <dc:Bounds x="1050" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="User_PayDifference_di" bpmnElement="User_PayDifference">
+        <dc:Bounds x="1190" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_IsPaid_di" bpmnElement="Gateway_IsPaid" isMarkerVisible="true">
+        <dc:Bounds x="1155" y="405" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_NoChange_di" bpmnElement="End_NoChange">
+        <dc:Bounds x="1252" y="412" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_TriggerPayment_di" bpmnElement="Task_TriggerPayment">
+        <dc:Bounds x="1350" y="390" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WaitForPayment_di" bpmnElement="Event_WaitForPayment">
+        <dc:Bounds x="1502" y="412" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_UpdateBooking_di" bpmnElement="Service_UpdateBooking">
+        <dc:Bounds x="1600" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Success_di" bpmnElement="End_Success">
+        <dc:Bounds x="1750" y="352" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_1rhwu1c" bpmnElement="Gateway_15uidiq" isMarkerVisible="true">
+        <dc:Bounds x="445" y="165" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="rbflow1_user_di" bpmnElement="rbflow1_user">
+        <di:waypoint x="268" y="190" />
+        <di:waypoint x="325" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow1_system_di" bpmnElement="rbflow1_system">
+        <di:waypoint x="268" y="370" />
+        <di:waypoint x="350" y="370" />
+        <di:waypoint x="350" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Notify_di" bpmnElement="Flow_To_Notify">
+        <di:waypoint x="375" y="190" />
+        <di:waypoint x="398" y="190" />
+        <di:waypoint x="398" y="370" />
+        <di:waypoint x="420" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_SelectDate_di" bpmnElement="Flow_To_SelectDate">
+        <di:waypoint x="470" y="330" />
+        <di:waypoint x="470" y="215" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow2_di" bpmnElement="rbflow2">
+        <di:waypoint x="620" y="230" />
+        <di:waypoint x="620" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow3_di" bpmnElement="rbflow3">
+        <di:waypoint x="670" y="370" />
+        <di:waypoint x="725" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow4_di" bpmnElement="rbflow4">
+        <di:waypoint x="775" y="370" />
+        <di:waypoint x="820" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow5_di" bpmnElement="rbflow5">
+        <di:waypoint x="750" y="345" />
+        <di:waypoint x="750" y="120" />
+        <di:waypoint x="470" y="120" />
+        <di:waypoint x="470" y="165" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="724" y="226" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow6_di" bpmnElement="rbflow6">
+        <di:waypoint x="920" y="370" />
+        <di:waypoint x="965" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow7_di" bpmnElement="rbflow7">
+        <di:waypoint x="990" y="395" />
+        <di:waypoint x="990" y="550" />
+        <di:waypoint x="1650" y="550" />
+        <di:waypoint x="1650" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow8_di" bpmnElement="rbflow8">
+        <di:waypoint x="1015" y="370" />
+        <di:waypoint x="1050" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Pay_di" bpmnElement="Flow_To_Pay">
+        <di:waypoint x="1150" y="370" />
+        <di:waypoint x="1170" y="370" />
+        <di:waypoint x="1170" y="190" />
+        <di:waypoint x="1190" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow10_di" bpmnElement="rbflow10">
+        <di:waypoint x="1240" y="230" />
+        <di:waypoint x="1240" y="350" />
+        <di:waypoint x="1180" y="350" />
+        <di:waypoint x="1180" y="405" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow11_di" bpmnElement="rbflow11">
+        <di:waypoint x="1180" y="455" />
+        <di:waypoint x="1180" y="490" />
+        <di:waypoint x="1320" y="490" />
+        <di:waypoint x="1320" y="430" />
+        <di:waypoint x="1350" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow12_di" bpmnElement="rbflow12">
+        <di:waypoint x="1205" y="430" />
+        <di:waypoint x="1252" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_To_Wait_di" bpmnElement="Flow_To_Wait">
+        <di:waypoint x="1450" y="430" />
+        <di:waypoint x="1502" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PaymentConfirmed_di" bpmnElement="Flow_PaymentConfirmed">
+        <di:waypoint x="1538" y="430" />
+        <di:waypoint x="1569" y="430" />
+        <di:waypoint x="1569" y="370" />
+        <di:waypoint x="1600" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rbflow13_di" bpmnElement="rbflow13">
+        <di:waypoint x="1700" y="370" />
+        <di:waypoint x="1750" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1wa2v6u_di" bpmnElement="Flow_1wa2v6u">
+        <di:waypoint x="495" y="190" />
+        <di:waypoint x="570" y="190" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

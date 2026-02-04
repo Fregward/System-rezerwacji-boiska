@@ -1,0 +1,23 @@
+{
+  "id": "Form_ReviewChanges",
+  "type": "default",
+  "components": [
+    {
+      "text": "# Review Conflicts\nThere are conflicting bookings that need to be cancelled.",
+      "type": "text",
+      "layout": { "row": "Row_1", "columns": null }
+    },
+    {
+      "label": "Decision",
+      "type": "radio",
+      "layout": { "row": "Row_2", "columns": null },
+      "id": "Field_Decision",
+      "key": "review_decision",
+      "values": [
+        { "label": "Approve (Cancel Bookings)", "value": "APPROVED" },
+        { "label": "Reject (Do not block)", "value": "REJECTED" }
+      ]
+    }
+  ],
+  "schemaVersion": 16
+}

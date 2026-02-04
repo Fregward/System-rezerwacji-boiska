@@ -1,0 +1,39 @@
+{
+  "components": [
+    {
+      "text": "## Select Payment Method",
+      "type": "text",
+      "layout": {
+        "row": "Row_1",
+        "columns": null
+      },
+      "id": "Field_Header"
+    },
+    {
+      "label": "Method",
+      "type": "select",
+      "layout": {
+        "row": "Row_2",
+        "columns": null
+      },
+      "id": "Field_Method",
+      "key": "paymentMethod",
+      "values": [
+        {
+          "label": "Credit Card",
+          "value": "cc"
+        },
+        {
+          "label": "PayPal",
+          "value": "paypal"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "Form_SelectPayment",
+  "schemaVersion": 4
+}

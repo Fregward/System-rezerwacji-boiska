@@ -1,0 +1,34 @@
+{
+  "id": "Form_EditCalendar",
+  "type": "default",
+  "components": [
+    {
+      "label": "Pitch Type",
+      "type": "select",
+      "layout": { "row": "Row_1", "columns": null },
+      "id": "Field_Pitch",
+      "key": "pitchType",
+      "values": [
+        { "label": "Football", "value": "Football" },
+        { "label": "Tennis", "value": "Tennis" }
+      ]
+    },
+    {
+      "label": "Block Date",
+      "type": "textfield",
+      "layout": { "row": "Row_1", "columns": null },
+      "id": "Field_BlockDate",
+      "key": "blockDate",
+      "description": "YYYY-MM-DD"
+    },
+    {
+      "label": "Reason",
+      "type": "textfield",
+      "layout": { "row": "Row_2", "columns": null },
+      "id": "Field_Reason",
+      "key": "reason",
+      "defaultValue": "Maintenance"
+    }
+  ],
+  "schemaVersion": 16
+}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pitch Booking Dashboard</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { color: #333; }
+        .dashboard { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        label { display: block; margin-top: 10px; font-weight: 600; font-size: 0.9rem; }
+        input, select { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn { cursor: pointer; padding: 10px 15px; border: none; border-radius: 5px; color: white; font-weight: bold; margin-top: 15px; width: 100%; transition: 0.2s; display:block; text-align:center; text-decoration:none; box-sizing:border-box;}
+        .btn-primary { background: #007bff; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn:hover { opacity: 0.9; }
+
+        .task-item { border-left: 5px solid #28a745; background: #fff; margin-bottom: 15px; padding: 15px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .task-name { font-weight: bold; font-size: 1.1rem; color: #2c3e50; }
+        .task-process { font-size: 0.8rem; background: #e9ecef; padding: 2px 8px; border-radius: 10px; color: #495057; }
+        .task-meta { font-size: 0.85rem; color: #666; background: #f8f9fa; padding: 8px; border-radius: 4px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏟️ Pitch Booking Manager</h1>
+
+    <div class="dashboard">
+        <div>
+            <div class="card">
+                <h2>🚀 Start New Process</h2>
+                <label>Process Type:</label>
+                <select id="processType" onchange="updateStartForm()">
+                    <option value="Process_PitchBooking">Pitch Booking</option>
+                    <option value="Process_BookingRescheduling">Rescheduling</option>
+                    <option value="Process_CancellationRefund">Cancellation</option>
+                    <option value="Process_AvailabilityManagement">Availability Mgmt</option>
+                </select>
+
+                <div id="startFormFields"></div>
+                <button class="btn btn-primary" onclick="startProcess()">Start Instance</button>
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <h2>
+                    📋 Active Tasks
+                    <button onclick="fetchTasks()" style="float:right; width:auto; margin:0; padding:5px 10px; font-size:0.8rem; background:#6c757d;" class="btn">Refresh</button>
+                </h2>
+                <div id="taskList">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // CHANGED: Use relative path (points to http://localhost:9090/api)
+    const API = '/api';
+
+    // --- 1. Start Form Logic ---
+    function updateStartForm() {
+        const type = document.getElementById('processType').value;
+        let html = '';
+
+        if (type === 'Process_PitchBooking') {
+            html = `
+                <label>Client Name</label><input type="text" id="start_name" value="John Doe">
+                <label>Email</label><input type="email" id="start_email" value="john@test.com">
+                <label>Pitch Type</label>
+                <select id="start_pitch"><option>Football</option><option>Tennis</option></select>
+                <label>Date</label><input type="date" id="start_date">
+                <div style="display:flex; gap:10px;">
+                    <div style="flex:1"><label>Start</label><input type="time" id="start_time" value="14:00"></div>
+                    <div style="flex:1"><label>End</label><input type="time" id="start_end_time" value="16:00"></div>
+                </div>
+            `;
+        } else {
+            html = `<label>Booking ID (for existing booking)</label><input type="number" id="start_id" value="12345">`;
+        }
+        document.getElementById('startFormFields').innerHTML = html;
+
+        const d = document.getElementById('start_date');
+        if(d) d.valueAsDate = new Date(new Date().setDate(new Date().getDate() + 1));
+    }
+
+    async function startProcess() {
+        const processId = document.getElementById('processType').value;
+        const vars = {};
+
+        const setVar = (id, key) => { const el = document.getElementById(id); if(el) vars[key] = el.value; };
+        setVar('start_name', 'clientName');
+        setVar('start_email', 'clientEmail');
+        setVar('start_pitch', 'pitchType');
+        setVar('start_date', 'requestedDate');
+        setVar('start_time', 'startTime');
+        setVar('start_end_time', 'endTime');
+
+        const idInput = document.getElementById('start_id');
+        if(idInput) vars.bookingId = parseInt(idInput.value);
+
+        try {
+            await fetch(`${API}/start/${processId}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(vars)
+            });
+            alert('Process Started!');
+            setTimeout(fetchTasks, 1000);
+        } catch(e) { alert('Error: ' + e); }
+    }
+
+    // --- 2. Task List Logic ---
+    async function fetchTasks() {
+        try {
+            // This now calls GET /api/tasks (handled by PitchTaskController)
+            const res = await fetch(`${API}/tasks`);
+            if(!res.ok) throw new Error("Failed to fetch tasks");
+
+            const tasks = await res.json();
+            const container = document.getElementById('taskList');
+            container.innerHTML = '';
+
+            if(tasks.length === 0) {
+                container.innerHTML = '<p style="color:#777;">No manual tasks pending.</p>';
+                return;
+            }
+
+            tasks.forEach(task => {
+                const vars = task.variables || {};
+
+                // CHANGED: Use task.id (Tasklist API returns 'id', not 'key')
+                let contextInfo = `<strong>ID:</strong> ${task.id}<br>`;
+                if(vars.clientName) contextInfo += `<strong>Client:</strong> ${vars.clientName}<br>`;
+                if(vars.bookingId) contextInfo += `<strong>Booking ID:</strong> ${vars.bookingId}`;
+
+                // CHANGED: Use task.id in the link
+                const actionUrl = `/action.html?taskId=${task.id}`;
+
+                const card = document.createElement('div');
+                card.className = 'task-item';
+                card.innerHTML = `
+                    <div class="task-header">
+                        <span class="task-name">${task.name || task.taskDefinitionId}</span>
+                        <span class="task-process">${task.processName || 'Process'}</span>
+                    </div>
+                    <div class="task-meta">${contextInfo}</div>
+
+                    <a href="${actionUrl}" target="_blank" class="btn btn-warning">
+                        🚀 Open Task Action
+                    </a>
+                `;
+                container.appendChild(card);
+            });
+        } catch (e) {
+            console.error(e);
+            document.getElementById('taskList').innerText = "Error loading tasks.";
+        }
+    }
+
+    updateStartForm();
+    fetchTasks();
+    setInterval(fetchTasks, 4000);
+</script>
+
+</body>
+</html>

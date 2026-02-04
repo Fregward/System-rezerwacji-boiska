@@ -1,0 +1,29 @@
+{
+  "components": [
+    {
+      "text": "The requested slot is unavailable. Do you want to try a different date?",
+      "type": "text",
+      "layout": { "row": "Row_1", "columns": null },
+      "id": "Field_Text_Header"
+    },
+    {
+      "label": "Decision",
+      "type": "radio",
+      "layout": { "row": "Row_2", "columns": null },
+      "id": "Field_Accept",
+      "key": "is_alternative_accepted",
+      "values": [
+        { "label": "Yes, select a new date", "value": true },
+        { "label": "No, cancel booking", "value": false }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "Form_DecideAlternative",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.3.0",
+  "schemaVersion": 11
+}

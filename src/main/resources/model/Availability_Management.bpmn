@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:modeler="http://camunda.org/schema/modeler/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Web Modeler" exporterVersion="50c8b28" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.8.0">
+  <bpmn:process id="Process_AvailabilityManagement" name="Availability Management" isExecutable="true">
+    <bpmn:laneSet id="LaneSet_DS">
+      <bpmn:lane id="Lane_Admin_DS" name="Admin / Facility Staff">
+        <bpmn:flowNodeRef>Start_Availability</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_EditCalendar</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_System_DS" name="System">
+        <bpmn:flowNodeRef>Service_SaveChanges</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AffectsBookings</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_ListAffected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Service_NotifyClients</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BroadcastMessage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Broadcast_Done</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Availability_Done</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Availability" name="Start (Update/Manual)">
+      <bpmn:outgoing>dflow1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="User_EditCalendar" name="Edit calendar / prices / blocks">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="Form_EditCalendar" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>dflow1</bpmn:incoming>
+      <bpmn:outgoing>dflow2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Service_SaveChanges" name="System: Save changes &#38; refresh calendar">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_save_changes" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>dflow2</bpmn:incoming>
+      <bpmn:outgoing>dflow3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_AffectsBookings" name="Affects existing bookings?">
+      <bpmn:incoming>dflow3</bpmn:incoming>
+      <bpmn:outgoing>dflow4</bpmn:outgoing>
+      <bpmn:outgoing>dflow5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Availability_Done" name="End (No impact)">
+      <bpmn:incoming>dflow4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Service_ListAffected" name="System: List affected bookings">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_list_affected" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>dflow5</bpmn:incoming>
+      <bpmn:outgoing>Flow_145itq6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Service_NotifyClients" name="System: Notify Clients">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="service_notify_clients" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_145itq6</bpmn:incoming>
+      <bpmn:outgoing>dflow6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_BroadcastMessage" name="Broadcast availability message">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="msg_broadcaster" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>dflow6</bpmn:incoming>
+      <bpmn:outgoing>flow_end_broadcast</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Broadcast_Done" name="Message broadcasted (End)">
+      <bpmn:incoming>flow_end_broadcast</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="dflow1" sourceRef="Start_Availability" targetRef="User_EditCalendar" />
+    <bpmn:sequenceFlow id="dflow2" sourceRef="User_EditCalendar" targetRef="Service_SaveChanges" />
+    <bpmn:sequenceFlow id="dflow3" sourceRef="Service_SaveChanges" targetRef="Gateway_AffectsBookings" />
+    <bpmn:sequenceFlow id="dflow4" name="No" sourceRef="Gateway_AffectsBookings" targetRef="End_Availability_Done">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=affects_bookings = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="dflow5" name="Yes" sourceRef="Gateway_AffectsBookings" targetRef="Service_ListAffected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=affects_bookings = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="dflow6" sourceRef="Service_NotifyClients" targetRef="Task_BroadcastMessage" />
+    <bpmn:sequenceFlow id="flow_end_broadcast" sourceRef="Task_BroadcastMessage" targetRef="End_Broadcast_Done" />
+    <bpmn:sequenceFlow id="Flow_145itq6" sourceRef="Service_ListAffected" targetRef="Service_NotifyClients" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_AvailabilityManagement">
+      <bpmndi:BPMNShape id="Lane_System_DS_di" bpmnElement="Lane_System_DS" isHorizontal="true">
+        <dc:Bounds x="190" y="230" width="1150" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Admin_DS_di" bpmnElement="Lane_Admin_DS" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="1150" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Availability_di" bpmnElement="Start_Availability">
+        <dc:Bounds x="252" y="132" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="User_EditCalendar_di" bpmnElement="User_EditCalendar">
+        <dc:Bounds x="350" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_SaveChanges_di" bpmnElement="Service_SaveChanges">
+        <dc:Bounds x="460" y="288" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AffectsBookings_di" bpmnElement="Gateway_AffectsBookings" isMarkerVisible="true">
+        <dc:Bounds x="715" y="303" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_ListAffected_di" bpmnElement="Service_ListAffected">
+        <dc:Bounds x="800" y="337" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Service_NotifyClients_di" bpmnElement="Service_NotifyClients">
+        <dc:Bounds x="960" y="337" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BroadcastMessage_di" bpmnElement="Task_BroadcastMessage">
+        <dc:Bounds x="1100" y="337" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Broadcast_Done_di" bpmnElement="End_Broadcast_Done">
+        <dc:Bounds x="1262" y="359" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1250" y="395" width="61" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Availability_Done_di" bpmnElement="End_Availability_Done">
+        <dc:Bounds x="862" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="840" y="288" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="dflow1_di" bpmnElement="dflow1">
+        <di:waypoint x="288" y="150" />
+        <di:waypoint x="350" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="dflow2_di" bpmnElement="dflow2">
+        <di:waypoint x="450" y="160" />
+        <di:waypoint x="480" y="160" />
+        <di:waypoint x="480" y="288" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="dflow3_di" bpmnElement="dflow3">
+        <di:waypoint x="560" y="328" />
+        <di:waypoint x="715" y="328" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="dflow4_di" bpmnElement="dflow4">
+        <di:waypoint x="740" y="303" />
+        <di:waypoint x="740" y="270" />
+        <di:waypoint x="862" y="270" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="723" y="284" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="dflow5_di" bpmnElement="dflow5">
+        <di:waypoint x="765" y="328" />
+        <di:waypoint x="783" y="328" />
+        <di:waypoint x="783" y="377" />
+        <di:waypoint x="800" y="377" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="766" y="313" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="dflow6_di" bpmnElement="dflow6">
+        <di:waypoint x="1060" y="377" />
+        <di:waypoint x="1100" y="377" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_end_broadcast_di" bpmnElement="flow_end_broadcast">
+        <di:waypoint x="1200" y="377" />
+        <di:waypoint x="1262" y="377" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_145itq6_di" bpmnElement="Flow_145itq6">
+        <di:waypoint x="900" y="377" />
+        <di:waypoint x="960" y="377" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

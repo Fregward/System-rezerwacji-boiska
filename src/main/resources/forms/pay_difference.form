@@ -1,0 +1,20 @@
+{
+  "components": [
+    {
+      "label": "Do you confirm the surcharge and payment?",
+      "type": "radio",
+      "id": "Field_ConfirmRadio",
+      "key": "is_surcharge_paid",
+      "values": [
+        { "label": "Yes, I agree", "value": true },
+        { "label": "No, cancel reschedule", "value": false }
+      ],
+      "validate": { "required": true }
+    }
+  ],
+  "type": "default",
+  "id": "Form_PayDifference",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.3.0",
+  "schemaVersion": 11
+}
